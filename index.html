@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c0392b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tiếng Trung">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Tiếng Trung cấp tốc</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23c0392b'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='white'>中</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top"><div class="bar">
+  <a class="brand" href="#home"><span class="seal">中</span> Tiếng Trung cấp tốc</a>
+  <nav class="tabs">
+    <a href="#quick" class="phone-only">⏱ Học nhanh</a>
+    <a href="#plan">Lộ trình</a>
+    <a href="#pron">Phát âm</a>
+    <a href="#vocab">Từ vựng</a>
+    <a href="#grammar">Ngữ pháp</a>
+    <a href="#listen">Nghe</a>
+    <a href="#speak">Nói</a>
+    <a href="#reflex">Phản xạ</a>
+    <a href="#gthn">Giáo trình HN</a>
+    <a href="#guide">Hướng dẫn</a>
+  </nav>
+  <div class="tools"><button class="icon" id="gear" title="Cài đặt giọng đọc, tốc độ, giao diện">⚙️</button></div>
+</div></header>
+<main id="view"></main>
+<div class="toast" id="toast"></div>
+<script src="assets/vietpy.js"></script>
+<script src="data/plan.js"></script>
+<script src="data/vocab2.js"></script>
+<script src="data/hsk1.js"></script>
+<script src="data/hsk2.js"></script>
+<script src="data/hsk3.js"></script>
+<script src="data/hsk4a.js"></script>
+<script src="data/hsk4b.js"></script>
+<script src="data/hsk5a.js"></script>
+<script src="data/hsk5b.js"></script>
+<script src="data/hsk5c.js"></script>
+<script src="data/hsk5d.js"></script>
+<script src="data/grammar.js"></script>
+<script src="data/listening.js"></script>
+<script src="data/listening2.js"></script>
+<script src="data/speaking.js"></script>
+<script src="data/pronunciation.js"></script>
+<script src="data/gthn.js"></script>
+<script src="data/gthn-lectures.js"></script>
+<script src="data/gthn-lectures-34.js"></script>
+<script src="data/gthn-lectures-56.js"></script>
+<script src="assets/reflex-core.js"></script>
+<script src="assets/reflex.js"></script>
+<script src="assets/pron.js"></script>
+<script src="assets/app.js"></script>
+<script>
+// Cài như app và chạy không cần mạng (chỉ khi mở qua link https, không áp dụng khi mở file trực tiếp)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
