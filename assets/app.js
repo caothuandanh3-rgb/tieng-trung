@@ -364,7 +364,7 @@ function pageDialog(id) {
   const curRate = rates.reduce((a, b) => Math.abs(b - settings.rate) < Math.abs(a - settings.rate) ? b : a, 0.8);
 
   const renderSideList = () => {
-    const items = LISTENING.filter(x => lcfg.lvFilter === 'all' || String(x.lv) === String(lcfg.lvFilter));
+    const items = LISTENING.filter(x => lcfg.lvFilter === 'all' || String(x.lv) === String(lcfg.lvFilter)).sort((a, b) => a.lv - b.lv);
     return items.map(x => `<a class="listen-item ${x.id === l.id ? 'active' : ''}" href="#listen/${x.id}">
       <span class="lic">🎧</span>
       <div style="flex:1;min-width:0">
