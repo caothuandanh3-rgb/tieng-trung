@@ -346,48 +346,186 @@ function pageGrammar() {
 
 /* ---------- Nghe ---------- */
 function pageListen() {
-  const doneL = store.get('ldone', {});
-  view().innerHTML = `<h1>Nghe theo chủ đề</h1>
-  <p class="sub">Cách học: (1) nghe 2 lần KHÔNG nhìn chữ → (2) làm câu hỏi → (3) mở script, nghe từng câu → (4) shadowing (nói đuổi theo).</p>
-  ${[1,2,3,4,5].map(lv => { const ls = LISTENING.filter(l => l.lv === lv); return ls.length ? `<h2>HSK ${lv}</h2><div class="grid two">${ls.map(l => `<a class="card tile" href="#listen/${l.id}"><div class="row"><span class="pill red">${l.id}</span><span class="pill">HSK ${l.lv}</span>${doneL[l.id] ? '<span class="pill green">✓ đã nghe</span>' : ''}</div>
-    <div class="nm">${esc(l.title)}</div><div class="muted small hz">${esc(l.lines[0][1])}</div></a>`).join('')}</div>` : ''; }).join('')}`;
+  const last = store.get('llast', '');
+  const pick = LISTENING.find(x => x.id === last) || LISTENING[0];
+  if (pick) return pageDialog(pick.id);
+  view().innerHTML = '<div class="card">Chưa có bài nghe.</div>';
 }
 let playToken = 0;
 function pageDialog(id) {
-  const l = LISTENING.find(x => x.id === id); if (!l) return pageListen();
-  const hide = store.get('hide', { z: true, p: true, v: true });
+  const l = LISTENING.find(x => x.id === id) || LISTENING[0];
+  if (!l) return;
+  store.set('llast', l.id);
+  const doneL = store.get('ldone', {});
+  const lcfg = Object.assign({ mode: 'bi', dimPast: true, shadow: false, rep3: false, lvFilter: 'all' }, store.get('lcfg', {}));
+  const saveLcfg = () => store.set('lcfg', lcfg);
   const speakers = [...new Set(l.lines.map(x => x[0]))];
-  view().innerHTML = `<div class="row"><a href="#listen">← Bài nghe</a></div>
-  <h1>🎧 ${esc(l.title)}</h1>
-  <div class="card" style="margin-bottom:12px"><div class="row">
-    <button class="primary" id="playAll">▶ Nghe cả bài</button><button id="stop">⏹ Dừng</button>
-    <label class="small">Tốc độ <input type="range" id="lrate" min="0.5" max="1.2" step="0.1" value="${settings.rate}"> <span id="lrv">${settings.rate}</span></label>
-    <span class="spacer"></span>
-    <label class="small"><input type="checkbox" data-h="z" ${hide.z?'checked':''}> Ẩn chữ Hán</label>
-    <label class="small"><input type="checkbox" data-h="p" ${hide.p?'checked':''}> Ẩn pinyin</label>
-    <label class="small"><input type="checkbox" data-h="v" ${hide.v?'checked':''}> Ẩn nghĩa</label>
-  </div><p class="muted small" style="margin:8px 0 0">Phần bị ẩn sẽ hiện khi rê chuột/chạm vào. Hai người nói được đọc với cao độ giọng khác nhau.</p></div>
-  <div class="card ${hide.z?'hide-z':''} ${hide.p?'hide-p':''} ${hide.v?'hide-v':''}" id="script">
-    ${l.lines.map((x, i) => `<div class="line" data-i="${i}"><div class="who">${esc(x[0])}</div><div><div class="z">${esc(x[1])}</div><div class="p small py">${esc(x[2])}</div><div class="v small muted">${esc(x[3])}</div></div>
-      <div class="row">${sp(x[1])}<button class="sm icon" data-shadow="${i}" title="Shadowing: nghe rồi ghi âm">🎙️</button></div></div>`).join('')}
-  </div>
-  <div id="shadowBox"></div>
-  <h2>Câu hỏi nghe hiểu</h2>
-  <div class="card">${l.q.map((q, qi) => `<div style="margin-bottom:10px"><b>${qi + 1}. ${esc(q[0])}</b>${q[1].map((o, k) => `<button class="quiz-opt" data-q="${qi}" data-k="${k}">${esc(o)}</button>`).join('')}</div>`).join('')}</div>`;
-  view().querySelectorAll('[data-h]').forEach(cb => cb.onchange = () => { hide[cb.dataset.h] = cb.checked; store.set('hide', hide); $('#script').classList.toggle('hide-' + cb.dataset.h, cb.checked); });
-  $('#lrate').oninput = e => { settings.rate = +e.target.value; $('#lrv').textContent = settings.rate; store.set('settings', settings); };
-  $('#playAll').onclick = async () => {
-    const tok = ++playToken; speechSynthesis.cancel();
-    for (let i = 0; i < l.lines.length; i++) {
-      if (tok !== playToken) return;
-      view().querySelectorAll('.line').forEach(el => el.classList.toggle('playing', +el.dataset.i === i));
-      await speak(l.lines[i][1], { pitch: speakers.indexOf(l.lines[i][0]) % 2 ? 0.8 : 1.15 });
-      await new Promise(r => setTimeout(r, 450));
-    }
-    view().querySelectorAll('.line').forEach(el => el.classList.remove('playing'));
-    const d = store.get('ldone', {}); d[l.id] = 1; store.set('ldone', d);
+  const rates = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2];
+  const curRate = rates.reduce((a, b) => Math.abs(b - settings.rate) < Math.abs(a - settings.rate) ? b : a, 0.8);
+
+  const renderSideList = () => {
+    const items = LISTENING.filter(x => lcfg.lvFilter === 'all' || String(x.lv) === String(lcfg.lvFilter));
+    return items.map(x => `<a class="listen-item ${x.id === l.id ? 'active' : ''}" href="#listen/${x.id}">
+      <span class="lic">🎧</span>
+      <div style="flex:1;min-width:0">
+        <div class="lnm">${esc(x.title)}</div>
+        <div><span class="pill ${x.lv <= 2 ? 'green' : x.lv <= 3 ? 'amber' : 'red'}">HSK ${x.lv}</span><span class="pill">${x.lines.length} câu</span>${doneL[x.id] ? '<span class="pill green">✓</span>' : ''}</div>
+      </div>
+    </a>`).join('');
   };
-  $('#stop').onclick = () => { playToken++; speechSynthesis.cancel(); view().querySelectorAll('.line').forEach(el => el.classList.remove('playing')); };
+
+  const scriptClass = () => `card script-${lcfg.mode} ${lcfg.dimPast ? 'dim-past' : ''}`;
+
+  view().innerHTML = `
+  <div class="listen-layout">
+    <aside class="card listen-side">
+      <select id="lFilter" style="width:100%">
+        <option value="all" ${lcfg.lvFilter === 'all' ? 'selected' : ''}>⭐ Tất cả bài nghe (${LISTENING.length})</option>
+        ${[1,2,3,4,5].map(lv => { const c = LISTENING.filter(x => x.lv === lv).length; return c ? `<option value="${lv}" ${String(lcfg.lvFilter) === String(lv) ? 'selected' : ''}>HSK ${lv} (${c} bài)</option>` : ''; }).join('')}
+      </select>
+      <div class="listen-list" id="lSideList">${renderSideList()}</div>
+    </aside>
+    <section>
+      <div class="card" style="margin-bottom:12px">
+        <div class="row"><span class="pill red">${esc(l.id)}</span><span class="pill">HSK ${l.lv}</span>${doneL[l.id] ? '<span class="pill green">✓ đã nghe</span>' : ''}</div>
+        <h1 style="margin:6px 0 4px">🎧 ${esc(l.title)}</h1>
+        <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">📋 Cách học một bài nghe hiệu quả (10–15 phút)</summary>
+          <p class="small muted" style="margin:6px 0 0">(1) Chọn <b>Ẩn hết (nghe chay)</b> hoặc <b>Làm mờ</b> nghe 1–2 lượt → (2) Làm câu hỏi nghe hiểu bên dưới → (3) Mở <b>Song ngữ Trung–Việt</b> nghe lại, bật <b>Làm mờ câu đã nói qua</b> để mắt tập trung vào câu đang nói → (4) Bật <b>Shadowing</b> hoặc <b>Lặp câu ×3</b> để nói đuổi theo.</p>
+        </details>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="listen-bar">
+          <button class="ok" id="playAll">▶ Phát cả bài</button>
+          <button id="btnShadow" class="${lcfg.shadow ? 'toggled' : ''}" title="Tự dừng một nhịp sau mỗi câu để bạn nhắc lại">🗣️ Shadowing</button>
+          <button id="btnRep3" class="${lcfg.rep3 ? 'toggled' : ''}" title="Đọc lặp mỗi câu 3 lần liên tiếp">🔁 Lặp câu ×3</button>
+          <label class="small row" style="gap:4px">Tốc độ
+            <select id="lrate">${rates.map(r => `<option value="${r}" ${r === curRate ? 'selected' : ''}>${r}x</option>`).join('')}</select>
+          </label>
+          <select id="lmode" title="Chế độ hiển thị script">
+            <option value="zh" ${lcfg.mode === 'zh' ? 'selected' : ''}>Script tiếng Trung</option>
+            <option value="bi" ${lcfg.mode === 'bi' ? 'selected' : ''}>Song ngữ Trung–Việt</option>
+            <option value="blur" ${lcfg.mode === 'blur' ? 'selected' : ''}>Làm mờ (rê chuột để xem)</option>
+            <option value="hidden" ${lcfg.mode === 'hidden' ? 'selected' : ''}>Ẩn hết (nghe chay)</option>
+          </select>
+        </div>
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <label class="small" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+            <input type="checkbox" id="lDimPast" ${lcfg.dimPast ? 'checked' : ''} style="accent-color:var(--ok)"> Làm mờ câu speaker đã nói qua
+          </label>
+          <span class="small muted">Nghe tới đâu script tự lật tới đó · Chạm vào câu mờ để xem</span>
+        </div>
+        <div class="listen-status" id="lStatus"></div>
+      </div>
+
+      <div class="${scriptClass()}" id="script">
+        <div class="hidden-note">
+          <div style="font-size:34px;margin-bottom:6px">🎧</div>
+          <div><b>Đang ở chế độ Ẩn hết (nghe chay)</b></div>
+          <p class="small">Hãy tập trung nghe hội thoại, sau đó đổi chế độ ở thanh trên để kiểm tra script.</p>
+        </div>
+        ${l.lines.map((x, i) => {
+          const spkIdx = speakers.indexOf(x[0]) % 4;
+          return `<div class="line" data-i="${i}">
+            <div class="who spk${spkIdx}">${esc(x[0])}</div>
+            <div class="text-wrap">
+              <div class="z">${esc(x[1])}</div>
+              <div class="p small py">${esc(x[2])}</div>
+              <div class="vr">🇻🇳 ${esc(viRead(x[2]))}</div>
+              <div class="v small muted">${esc(x[3])}</div>
+            </div>
+            <div class="row">${sp(x[1])}<button class="sm icon" data-shadow="${i}" title="Shadowing: nghe rồi ghi âm">🎙️</button></div>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div id="shadowBox"></div>
+      <h2>Câu hỏi nghe hiểu</h2>
+      <div class="card">${l.q.map((q, qi) => `<div style="margin-bottom:10px"><b>${qi + 1}. ${esc(q[0])}</b>${q[1].map((o, k) => `<button class="quiz-opt" data-q="${qi}" data-k="${k}">${esc(o)}</button>`).join('')}</div>`).join('')}</div>
+    </section>
+  </div>`;
+
+  const scriptEl = $('#script');
+  const statusEl = $('#lStatus');
+  const playBtn = $('#playAll');
+  let playing = false;
+
+  const updateScriptClass = () => { scriptEl.className = scriptClass(); };
+  const setPlayingUI = (on) => {
+    playing = on;
+    playBtn.textContent = on ? '⏹ Dừng' : '▶ Phát cả bài';
+    playBtn.className = on ? 'primary' : 'ok';
+    if (!on) statusEl.textContent = '';
+  };
+
+  $('#lFilter').onchange = e => { lcfg.lvFilter = e.target.value; saveLcfg(); $('#lSideList').innerHTML = renderSideList(); };
+  $('#lmode').onchange = e => { lcfg.mode = e.target.value; saveLcfg(); updateScriptClass(); };
+  $('#lDimPast').onchange = e => { lcfg.dimPast = e.target.checked; saveLcfg(); updateScriptClass(); };
+  $('#lrate').onchange = e => { settings.rate = +e.target.value; store.set('settings', settings); };
+  $('#btnShadow').onclick = e => { lcfg.shadow = !lcfg.shadow; saveLcfg(); e.currentTarget.classList.toggle('toggled', lcfg.shadow); };
+  $('#btnRep3').onclick = e => { lcfg.rep3 = !lcfg.rep3; saveLcfg(); e.currentTarget.classList.toggle('toggled', lcfg.rep3); };
+
+  // Chạm/click vào câu bị mờ để xem tạm trên điện thoại
+  scriptEl.querySelectorAll('.line').forEach(row => {
+    row.onclick = e => {
+      if (e.target.closest('button')) return;
+      if (row.classList.contains('past') || lcfg.mode === 'blur') row.classList.toggle('peek');
+    };
+  });
+
+  const playFrom = async (startIdx = 0) => {
+    const tok = ++playToken;
+    speechSynthesis.cancel();
+    setPlayingUI(true);
+    const rows = [...scriptEl.querySelectorAll('.line')];
+    rows.forEach(el => el.classList.remove('playing', 'past', 'peek'));
+
+    for (let i = startIdx; i < l.lines.length; i++) {
+      if (tok !== playToken) return;
+      rows.forEach((el, idx) => {
+        el.classList.toggle('playing', idx === i);
+        el.classList.toggle('past', idx < i);
+        if (idx === i) el.classList.remove('peek');
+      });
+      if (lcfg.mode !== 'hidden' && rows[i]) {
+        rows[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const reps = lcfg.rep3 ? 3 : 1;
+      const pitch = speakers.indexOf(l.lines[i][0]) % 2 ? 0.85 : 1.12;
+      for (let r = 1; r <= reps; r++) {
+        if (tok !== playToken) return;
+        statusEl.textContent = `▶ Câu ${i + 1}/${l.lines.length} (${l.lines[i][0]})${reps > 1 ? ` · Lần ${r}/${reps}` : ''}`;
+        await speak(l.lines[i][1], { pitch });
+        if (tok !== playToken) return;
+        if (lcfg.shadow) {
+          const pauseMs = Math.max(1600, Math.round(l.lines[i][1].length * 320 / (settings.rate || 0.8)));
+          statusEl.textContent = `🗣️ Lượt bạn nhắc lại câu ${i + 1}/${l.lines.length}…`;
+          await new Promise(res => setTimeout(res, pauseMs));
+        } else if (r < reps) {
+          await new Promise(res => setTimeout(res, 500));
+        }
+      }
+      if (tok !== playToken) return;
+      await new Promise(res => setTimeout(res, 400));
+    }
+
+    if (tok !== playToken) return;
+    rows.forEach(el => { el.classList.remove('playing'); el.classList.add('past'); });
+    setPlayingUI(false);
+    doneL[l.id] = 1; store.set('ldone', doneL);
+    $('#lSideList').innerHTML = renderSideList();
+  };
+
+  playBtn.onclick = () => {
+    if (playing) {
+      playToken++; speechSynthesis.cancel();
+      scriptEl.querySelectorAll('.line').forEach(el => el.classList.remove('playing'));
+      setPlayingUI(false);
+    } else {
+      playFrom(0);
+    }
+  };
+
   view().querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
     const q = l.q[+b.dataset.q]; const k = +b.dataset.k;
     view().querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach(x => { x.disabled = true; if (+x.dataset.k === q[2]) x.classList.add('right'); });
@@ -624,15 +762,17 @@ function pageGthn() {
       const rows = [...box.querySelectorAll('.line')];
       const spks = [...new Set(rows.map(r => r.querySelector('.who').textContent))];
       const tok = ++playToken; speechSynthesis.cancel();
-      for (const r of rows) {
+      for (let ri = 0; ri < rows.length; ri++) {
+        const r = rows[ri];
         if (tok !== playToken) return;
-        rows.forEach(x => x.classList.toggle('playing', x === r));
+        rows.forEach((x, idx) => { x.classList.toggle('playing', idx === ri); x.classList.toggle('past', idx < ri); });
+        r.scrollIntoView({ behavior: 'smooth', block: 'center' });
         const txt = r.querySelector('.z').textContent;
         const p = spks.indexOf(r.querySelector('.who').textContent) % 2 ? 0.85 : 1.12;
         await speak(txt, { pitch: p, rate });
         await new Promise(res => setTimeout(res, 400));
       }
-      rows.forEach(x => x.classList.remove('playing'));
+      rows.forEach(x => x.classList.remove('playing', 'past'));
     };
     view().querySelectorAll('[data-gplay]').forEach(b => b.onclick = () => playDlg(b.dataset.gplay));
     view().querySelectorAll('[data-gslow]').forEach(b => b.onclick = () => playDlg(b.dataset.gslow, 0.6));
